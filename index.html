@@ -170,6 +170,17 @@
 
     </div>
 
+    <!-- Perguntas da segunda etapa: preenchem lacunas apontadas pela IA -->
+    <section id="pontosAtencaoArea" class="card no-print hidden" aria-labelledby="pontosAtencaoTitulo">
+        <h3 id="pontosAtencaoTitulo" class="card-title">Perguntas para melhorar seu currículo</h3>
+        <p class="hint">A IA apontou informações que faltaram. Responda o que souber e gere novamente; as respostas são usadas apenas para completar esses pontos, sem inventar dados.</p>
+        <div id="listaPerguntas" class="perguntas-lista"></div>
+        <div class="field-actions">
+            <button type="button" id="btnRefinar" class="btn btn-primary">Gerar novamente com as respostas</button>
+            <button type="button" id="btnPularPerguntas" class="btn btn-outline">Manter currículo atual</button>
+        </div>
+    </section>
+
     <!-- O currículo Gerado vai aparecer aqui -->
     <main id="curriculoOutput" class="hidden" tabindex="-1" aria-label="Currículo gerado">
     </main>

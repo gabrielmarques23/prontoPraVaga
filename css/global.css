@@ -539,3 +539,37 @@ textarea::placeholder {
   line-height: 1rem;
   margin: 0;
 }
+
+/* Perguntas da segunda etapa */
+.perguntas-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.pergunta-item {
+  background-color: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.5rem;
+  min-width: 0;
+  padding: 0.75rem;
+}
+
+.pergunta-item .field-label {
+  color: #374151;
+  font-weight: 600;
+}
+
+.pergunta-item .field-input {
+  margin-top: 0.25rem;
+}
+
+.pergunta-item .field-input:disabled {
+  background-color: #f3f4f6;
+  color: #6b7280;
+}
+
+#pontosAtencaoArea .field-actions .btn {
+  width: auto;
+}

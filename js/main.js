@@ -8,6 +8,10 @@ window.PPV.main = (function () {
   let progressLabel = '';
   let experiencias = null;
   let cursos = null;
+  let lastDados = null;
+  let lastRespostas = [];
+  let lastAction = '';
+  let perguntas = [];
 
   function el(id) {
     return document.getElementById(id);
@@ -118,6 +122,7 @@ window.PPV.main = (function () {
     button.disabled = isLoading;
     button.textContent = isLoading ? 'Gerando currículo...' : 'Gerar Currículo Perfeito';
     el('btnCancelar').classList.toggle('hidden', !isLoading);
+    setQuestionsDisabled(isLoading);
   }
 
   function startProgress() {
@@ -163,6 +168,77 @@ window.PPV.main = (function () {
     window.PPV.renderer.clear();
     el('acoesArea').classList.add('hidden');
     el('infoGeracao').textContent = '';
+    hideQuestions();
+  }
+
+  function hideQuestions() {
+    const area = el('pontosAtencaoArea');
+    if (area) area.classList.add('hidden');
+    const lista = el('listaPerguntas');
+    if (lista) lista.replaceChildren();
+    perguntas = [];
+  }
+
+  function renderQuestions(list) {
+    const area = el('pontosAtencaoArea');
+    const container = el('listaPerguntas');
+    if (!area || !container) return;
+    container.replaceChildren();
+    perguntas = (Array.isArray(list) ? list : [])
+      .map(function (item) { return typeof item === 'string' ? item.trim() : ''; })
+      .filter(Boolean)
+      .slice(0, 6);
+    perguntas.forEach(function (question, index) {
+      const item = document.createElement('div');
+      item.className = 'pergunta-item';
+      const label = document.createElement('label');
+      label.className = 'field-label';
+      label.appendChild(document.createTextNode(question));
+      const textarea = document.createElement('textarea');
+      textarea.id = 'pergunta' + (index + 1);
+      textarea.className = 'field-input';
+      textarea.rows = 2;
+      textarea.dataset.pergunta = question;
+      textarea.placeholder = 'Escreva sua resposta (opcional)';
+      const anterior = lastRespostas.find(function (answer) { return answer.pergunta === question; });
+      if (anterior) textarea.value = anterior.resposta;
+      label.appendChild(textarea);
+      item.appendChild(label);
+      container.appendChild(item);
+    });
+    area.classList.toggle('hidden', perguntas.length === 0);
+  }
+
+  function setQuestionsDisabled(isDisabled) {
+    const container = el('listaPerguntas');
+    if (container) {
+      container.querySelectorAll('textarea').forEach(function (textarea) {
+        textarea.disabled = isDisabled;
+      });
+    }
+    ['btnRefinar', 'btnPularPerguntas'].forEach(function (id) {
+      const button = el(id);
+      if (button) button.disabled = isDisabled;
+    });
+  }
+
+  function collectRespostas() {
+    const respostas = new Map();
+    lastRespostas.forEach(function (answer) {
+      if (answer && answer.pergunta) respostas.set(answer.pergunta, answer.resposta);
+    });
+    const container = el('listaPerguntas');
+    if (container) {
+      container.querySelectorAll('textarea[data-pergunta]').forEach(function (textarea) {
+        const pergunta = textarea.dataset.pergunta;
+        const resposta = textarea.value.trim();
+        if (resposta) respostas.set(pergunta, resposta);
+        else respostas.delete(pergunta);
+      });
+    }
+    return Array.from(respostas, function (entry) {
+      return { pergunta: entry[0], resposta: entry[1] };
+    });
   }
 
   function errorDetail(error) {
@@ -177,8 +253,60 @@ window.PPV.main = (function () {
     return cursos.validate();
   }
 
+  async function generateWith(apiKey, dados, respostasAdicionais, action) {
+    const respostas = Array.isArray(respostasAdicionais) ? respostasAdicionais : [];
+    activeController = new AbortController();
+    lastAction = action;
+    setLoading(true);
+    startProgress();
+    try {
+      const result = await window.PPV.gemini.generate(
+        apiKey,
+        dados,
+        activeController.signal,
+        {
+          model: selectedModel(),
+          onProgress: updateProgress,
+          respostasAdicionais: respostas
+        }
+      );
+      lastDados = dados;
+      lastRespostas = respostas.slice();
+      window.PPV.renderer.render(result);
+      el('acoesArea').classList.remove('hidden');
+      const meta = result.__meta;
+      if (meta) {
+        const via = meta.fallback ? ' (modelo reserva)' : '';
+        el('infoGeracao').textContent = 'Gerado com ' + meta.label + via + ' em ' + (meta.elapsedMs / 1000).toFixed(1) + 's.';
+      }
+      renderQuestions(result.pontosDeAtencao);
+      if (perguntas.length) {
+        el('pontosAtencaoArea').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const first = el('listaPerguntas').querySelector('textarea');
+        if (first) first.focus({ preventScroll: true });
+      } else {
+        el('curriculoOutput').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        el('curriculoOutput').focus({ preventScroll: true });
+      }
+    } catch (error) {
+      if (error.name === 'AbortError') {
+        notify('Geração cancelada.');
+      } else {
+        console.error('Falha ao gerar o currículo:', error);
+        const message = (error.message || 'Não foi possível gerar o currículo.') + errorDetail(error);
+        showError('Não foi possível gerar o currículo', message);
+        notify(error.message || 'Não foi possível gerar o currículo.', 9000);
+      }
+    } finally {
+      activeController = null;
+      setLoading(false);
+      stopProgress();
+    }
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
+    if (activeController) return;
     const apiKeyInput = el('apiKey');
     const apiKey = apiKeyInput.value.trim();
     if (!apiKey) {
@@ -201,39 +329,33 @@ window.PPV.main = (function () {
 
     clearOutput();
     hideError();
-    activeController = new AbortController();
-    setLoading(true);
-    startProgress();
-    try {
-      const result = await window.PPV.gemini.generate(
-        apiKey,
-        getFormData(),
-        activeController.signal,
-        { model: selectedModel(), onProgress: updateProgress }
-      );
-      window.PPV.renderer.render(result);
-      el('acoesArea').classList.remove('hidden');
-      const meta = result.__meta;
-      if (meta) {
-        const via = meta.fallback ? ' (modelo reserva)' : '';
-        el('infoGeracao').textContent = 'Gerado com ' + meta.label + via + ' em ' + (meta.elapsedMs / 1000).toFixed(1) + 's.';
-      }
-      el('curriculoOutput').scrollIntoView({ behavior: 'smooth', block: 'start' });
-      el('curriculoOutput').focus({ preventScroll: true });
-    } catch (error) {
-      if (error.name === 'AbortError') {
-        notify('Geração cancelada.');
-      } else {
-        console.error('Falha ao gerar o currículo:', error);
-        const message = (error.message || 'Não foi possível gerar o currículo.') + errorDetail(error);
-        showError('Não foi possível gerar o currículo', message);
-        notify(error.message || 'Não foi possível gerar o currículo.', 9000);
-      }
-    } finally {
-      activeController = null;
-      setLoading(false);
-      stopProgress();
+    lastDados = null;
+    lastRespostas = [];
+    await generateWith(apiKey, getFormData(), [], 'gerar');
+  }
+
+  async function handleRefinar() {
+    if (activeController) return;
+    const apiKeyInput = el('apiKey');
+    const apiKey = apiKeyInput.value.trim();
+    if (!apiKey) {
+      apiKeyInput.setAttribute('aria-invalid', 'true');
+      apiKeyInput.focus();
+      notify('Informe a chave da API do Gemini.');
+      return;
     }
+    apiKeyInput.removeAttribute('aria-invalid');
+    if (!lastDados) {
+      notify('Gere um currículo antes de responder às perguntas.');
+      return;
+    }
+    const respostas = collectRespostas();
+    if (!respostas.length) {
+      notify('Responda pelo menos uma pergunta para gerar novamente.');
+      return;
+    }
+    hideError();
+    await generateWith(apiKey, lastDados, respostas, 'refinar');
   }
 
   async function copyResume() {
@@ -355,6 +477,11 @@ window.PPV.main = (function () {
     el('formCurriculo').addEventListener('submit', handleSubmit);
     el('btnImprimir').addEventListener('click', function () { window.print(); });
     el('btnCopiar').addEventListener('click', copyResume);
+    el('btnRefinar').addEventListener('click', handleRefinar);
+    el('btnPularPerguntas').addEventListener('click', function () {
+      hideQuestions();
+      notify('Currículo mantido como estava.');
+    });
     el('btnCancelar').addEventListener('click', function () {
       if (activeController) {
         el('progressoTexto').textContent = 'Cancelando…';
@@ -375,6 +502,9 @@ window.PPV.main = (function () {
       remember.checked = false;
       hideError();
       clearOutput();
+      lastDados = null;
+      lastRespostas = [];
+      lastAction = '';
       notify('Dados salvos e chave removidos deste navegador.');
     });
     el('btnMostrarChave').addEventListener('click', function (event) {
@@ -386,7 +516,11 @@ window.PPV.main = (function () {
     el('btnFecharErro').addEventListener('click', hideError);
     el('btnTentarNovamente').addEventListener('click', function () {
       hideError();
-      el('formCurriculo').requestSubmit();
+      if (lastAction === 'refinar' && lastDados) {
+        handleRefinar();
+      } else {
+        el('formCurriculo').requestSubmit();
+      }
     });
     apiKey.addEventListener('change', function () {
       window.PPV.storage.saveApiKey(apiKey.value.trim(), remember.checked);
