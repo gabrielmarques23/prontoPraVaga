@@ -143,7 +143,8 @@ window.PPV.gemini = (function () {
         .map(normalizeCourse)
         .filter(function (course) { return course.nome; })
         .slice(0, 4),
-      diferenciais: asList(cv.diferenciais).slice(0, 4)
+      diferenciais: asList(cv.diferenciais).slice(0, 4),
+      pontosDeAtencao: asList(cv.pontosDeAtencao).slice(0, 6)
     };
   }
 
@@ -151,7 +152,7 @@ window.PPV.gemini = (function () {
     return Boolean(cv.nome || cv.objetivo || cv.resumo || cv.experiencias.length || cv.habilidades.length);
   }
 
-  async function requestModel(apiKey, dados, modelConfig, signal, deadline) {
+  async function requestModel(apiKey, dados, modelConfig, signal, deadline, respostasAdicionais) {
     const controller = new AbortController();
     let didTimeout = false;
     const allotted = Math.max(5000, Math.min(config.requestTimeoutMs, remaining(deadline)));
@@ -175,7 +176,7 @@ window.PPV.gemini = (function () {
         signal: controller.signal,
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: window.PPV.prompt.systemInstruction }] },
-          contents: [{ role: 'user', parts: [{ text: window.PPV.prompt.buildUserPrompt(dados) }] }],
+          contents: [{ role: 'user', parts: [{ text: window.PPV.prompt.buildUserPrompt(dados, respostasAdicionais) }] }],
           generationConfig: generationConfig(modelConfig)
         })
       });
@@ -256,7 +257,7 @@ window.PPV.gemini = (function () {
         });
       }
       try {
-        const cv = await requestModel(apiKey, dados, modelConfig, signal, deadline);
+        const cv = await requestModel(apiKey, dados, modelConfig, signal, deadline, opts.respostasAdicionais);
         cv.__meta = {
           model: modelConfig.id,
           label: modelConfig.label,
