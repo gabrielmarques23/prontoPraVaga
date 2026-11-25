@@ -8,8 +8,9 @@ Gerador de currículo em uma página, usando o Gemini API diretamente no navegad
 2. Crie uma chave em [Google AI Studio](https://aistudio.google.com/api-keys) e cole-a no campo indicado. Use **Testar chave** para confirmar o acesso antes de gerar.
 3. Preencha seus dados. Use **+ Adicionar experiência** e **+ Adicionar curso** para incluir quantos itens precisar. As datas são opcionais e aceitam mês e ano ou somente o ano; marque **Em andamento** quando não houver data de fim.
 4. Selecione **Gerar Currículo Perfeito**.
-5. Confira o aviso de ajuste A4. Quando sobra espaço, o app amplia o espaçamento entre as seções para preencher melhor a folha. Se o texto exceder uma página, ele reduz a escala e, se ainda não couber, imprime em mais de uma página; para um currículo de uma página, reduza o texto e gere novamente.
-6. Use **Imprimir / Salvar em PDF** ou **Copiar como texto**.
+5. Se a IA apontar informações faltantes, um painel com perguntas aparece acima do currículo. Responda o que souber e use **Gerar novamente com as respostas** para refinar o currículo; **Manter currículo atual** apenas fecha o painel. As respostas são reenviadas junto com os dados originais e usadas somente para preencher as lacunas apontadas.
+6. Confira o aviso de ajuste A4. Quando sobra espaço, o app amplia o espaçamento entre as seções para preencher melhor a folha. Se o texto exceder uma página, ele reduz a escala e, se ainda não couber, imprime em mais de uma página; para um currículo de uma página, reduza o texto e gere novamente.
+7. Use **Imprimir / Salvar em PDF** ou **Copiar como texto**.
 
 ## Estrutura
 
@@ -23,7 +24,7 @@ Gerador de currículo em uma página, usando o Gemini API diretamente no navegad
 
 A chave é enviada diretamente do navegador ao Google pelo header `x-goog-api-key`, nunca como parâmetro da URL. Por padrão, fica em `sessionStorage` e é removida ao encerrar a sessão do navegador. Ao marcar **Lembrar neste dispositivo**, ela será guardada em `localStorage` acessível ao JavaScript desta origem; use essa opção somente em dispositivo pessoal. O botão **Limpar dados salvos** remove chave e formulário guardados localmente.
 
-Os dados profissionais preenchidos também são salvos automaticamente no `localStorage` deste navegador para recuperação após atualizar a página. O formato atual guarda listas de experiências e cursos com suas datas; dados no formato antigo são migrados automaticamente na primeira abertura, preservando o texto já salvo. A geração envia esses dados ao serviço Gemini. Consulte as políticas de privacidade e retenção do Google antes de enviar informações pessoais; não inclua dados que não deseja compartilhar com o provedor.
+Os dados profissionais preenchidos também são salvos automaticamente no `localStorage` deste navegador para recuperação após atualizar a página. O formato atual guarda listas de experiências e cursos com suas datas; dados no formato antigo são migrados automaticamente na primeira abertura, preservando o texto já salvo. A geração envia esses dados ao serviço Gemini. As respostas dadas nas perguntas de refinamento ficam apenas na memória da página e são enviadas ao Gemini junto com os dados originais; elas não são salvas no navegador nem impressas. Consulte as políticas de privacidade e retenção do Google antes de enviar informações pessoais; não inclua dados que não deseja compartilhar com o provedor.
 
 ## Limite de impressão
 
